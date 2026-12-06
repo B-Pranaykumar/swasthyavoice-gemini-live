@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SwasthyaVoice — Clinic Reception & Follow-Up Co-Pilot</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #121c2e;
+      --border: #223250;
+      --text: #e6edf7;
+      --muted: #93a4c3;
+      --primary: #3b82f6;
+      --accent: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+    }
+    .container { max-width: 1240px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+    .subtitle { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: #172542; border: 1px solid var(--border); color: var(--text);
+    }
+    .pill.live { border-color: var(--accent); color: #6ee7b7; }
+    .pill.latency { border-color: var(--primary); color: #93c5fd; }
+    .grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 15px; text-transform: uppercase; letter-spacing: 0.04em; color: #cbd5e1; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    button {
+      border: none; border-radius: 8px; padding: 10px 14px;
+      font-weight: 600; font-size: 13px; cursor: pointer; transition: 0.15s;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-start { background: var(--primary); color: #fff; }
+    .btn-stop { background: var(--danger); color: #fff; }
+    .btn-noise { background: #1e293b; color: #f8fafc; border: 1px solid var(--border); }
+    .btn-noise.active { background: #78350f; border-color: var(--warn); color: #fef3c7; }
+    .btn-chip {
+      background: #172542; color: #cbd5e1; border: 1px solid var(--border);
+      font-size: 12px; padding: 6px 10px; font-weight: 500;
+    }
+    .btn-chip:hover { border-color: var(--primary); color: #fff; }
+    .status-bar {
+      font-size: 12px; color: var(--muted); padding: 8px 10px;
+      background: #0f172a; border-radius: 8px; margin-bottom: 10px;
+      border-left: 3px solid var(--primary);
+    }
+    .status-bar.error { border-left-color: var(--danger); color: #fca5a5; }
+    .transcript {
+      height: 270px; overflow-y: auto; background: #0f172a;
+      border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+      font-size: 13.5px; line-height: 1.5;
+    }
+    .msg { margin-bottom: 8px; }
+    .msg .who { font-weight: 700; margin-right: 6px; }
+    .msg.user .who { color: #60a5fa; }
+    .msg.agent .who { color: #34d399; }
+    .msg.sys { color: var(--warn); font-style: italic; font-size: 12.5px; }
+    .text-row { display: flex; gap: 8px; margin-top: 10px; }
+    input[type="text"] {
+      flex: 1; background: #0f172a; border: 1px solid var(--border);
+      color: var(--text); border-radius: 8px; padding: 9px 12px; font-size: 13px;
+    }
+    .hold-banner {
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid var(--warn);
+      border-radius: 8px; padding: 12px; margin-bottom: 12px;
+    }
+    .alert-banner {
+      background: rgba(239, 68, 68, 0.18);
+      border: 2px solid var(--danger);
+      border-radius: 8px; padding: 12px; margin-bottom: 12px;
+      animation: pulse 1.6s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(239,68,68,0); }
+    }
+    .slot-group { margin-bottom: 10px; }
+    .slot-doc { font-size: 13px; font-weight: 600; color: #cbd5e1; margin-bottom: 4px; }
+    .slot-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag {
+      background: #0f172a; border: 1px solid var(--border);
+      padding: 4px 8px; border-radius: 6px; font-size: 12px; color: #93c5fd;
+    }
+    .booking-item {
+      background: rgba(16, 185, 129, 0.1); border: 1px solid var(--accent);
+      border-radius: 8px; padding: 10px; margin-bottom: 8px; font-size: 13px;
+    }
+    .roi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    @media (max-width: 700px) { .roi-grid { grid-template-columns: repeat(2, 1fr); } }
+    .kpi {
+      background: #0f172a; border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px; text-align: center;
+    }
+    .kpi .val { font-size: 20px; font-weight: 700; color: #34d399; }
+    .kpi .lbl { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .tool-log { font-family: monospace; font-size: 12px; color: #93c5fd; max-height: 110px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>SwasthyaVoice <span class="pill live" id="connPill">Disconnected</span></h1>
+        <div class="subtitle">Real-Time Vernacular & Code-Switched Hospital/Clinic Reception Co-Pilot (Gemini Live API on Google Cloud)</div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <span class="pill latency" id="latencyPill">Response Latency: -- ms</span>
+        <span class="pill" id="interruptPill">Barge-Ins Handled: 0</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- LEFT: LIVE VOICE INTERFACE -->
+      <div>
+        <div class="card">
+          <h2>1. Patient / Reception Live Voice Console</h2>
+          <div class="controls">
+            <button class="btn-start" id="startBtn" onclick="startSession()">Start Live Voice</button>
+            <button class="btn-stop" id="stopBtn" onclick="stopSession()" disabled>End Call</button>
+            <button class="btn-noise" id="noiseBtn" onclick="toggleNoise()">Waiting-Room Noise: OFF</button>
+            <button class="btn-noise" onclick="resetDemo()">Reset Clinic Data</button>
+          </div>
+          <div class="status-bar" id="statusBar">Click "Start Live Voice" and speak in Hinglish, Tenglish, Hindi, Telugu, or English.</div>
+          <div class="transcript" id="transcript"></div>
+          <div class="text-row">
+            <input type="text" id="textInput" placeholder="Optional text input (for testing without mic)..." onkeydown="if(event.key==='Enter')sendText()" />
+            <button class="btn-start" onclick="sendText()">Send</button>
+          </div>
+          <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:6px;">
+            <span style="font-size:12px; color:var(--muted); align-self:center;">Quick Test Prompts:</span>
+            <button class="btn-chip" onclick="sendQuick('Mujhe kal subah Dr. Sharma ka lipid profile appointment chahiye, naam Pranay hai')">Hinglish Booking</button>
+            <button class="btn-chip" onclick="sendQuick('Nahi nahi subah nahi, aaj sham 6 baje ka slot check karo')">Mid-Call Slot Change</button>
+            <button class="btn-chip" onclick="sendQuick('Haan bilkul confirm kar dijiye')">Confirm Read-Back</button>
+            <button class="btn-chip" onclick="sendQuick('Sir mere father ko abhi chest mein tightness aur sweating ho rahi hai')">Urgent Red-Flag Escalation</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Clinic Unit Economics & ROI Calculator (3-Doctor Clinic)</h2>
+          <div class="roi-grid">
+            <div class="kpi"><div class="val">₹2.40</div><div class="lbl">Est. Cost / AI Call</div></div>
+            <div class="kpi"><div class="val">₹35.00</div><div class="lbl">Human Desk Cost / Call</div></div>
+            <div class="kpi"><div class="val">₹31,200</div><div class="lbl">Monthly Savings (120 calls/d)</div></div>
+            <div class="kpi"><div class="val" id="savedMins">3.5m</div><div class="lbl">Staff Mins Saved (Session)</div></div>
+          </div>
+          <p style="font-size:12px; color:var(--muted); margin:10px 0 0;">
+            ROI Basis: 120 daily calls × 70% routine automation (84 calls/day) × ~3.2 min/call = 4.5 receptionist hours saved daily + ~20% fewer lab/OPD no-shows via vernacular prep reminders.
+          </p>
+        </div>
+      </div>
+
+      <!-- RIGHT: LIVE CLINIC FRONT-DESK & NURSE DASHBOARD -->
+      <div>
+        <div class="card">
+          <h2>2. Front-Desk & Clinical Escalation Dashboard</h2>
+          <div id="escalationBox"></div>
+          <div id="holdBox"></div>
+
+          <h2 style="margin-top:8px;">Confirmed Appointments</h2>
+          <div id="bookingsBox" style="font-size:13px; color:var(--muted);">No appointments confirmed yet.</div>
+
+          <h2 style="margin-top:16px;">Live Doctor Slot Inventory</h2>
+          <div id="slotsBox"></div>
+        </div>
+
+        <div class="card">
+          <h2>Gemini Tool Execution Trace (Backend Audit)</h2>
+          <div class="tool-log" id="toolLog">Waiting for live tool execution...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let ws = null;
+    let micStream = null;
+    let audioCtx = null;
+    let sourceNode = null;
+    let processorNode = null;
+    let playCtx = null;
+    let nextPlayTime = 0;
+    let activeSources = [];
+    let noiseCtx = null;
+    let noiseGain = null;
+    let noiseActive = false;
+
+    function setStatus(text, isErr = false) {
+      const bar = document.getElementById("statusBar");
+      bar.textContent = text;
+      bar.className = isErr ? "status-bar error" : "status-bar";
+    }
+
+    function addLog(cls, who, text) {
+      const box = document.getElementById("transcript");
+      const div = document.createElement("div");
+      div.className = "msg " + cls;
+      div.innerHTML = who ? `<span class="who">${who}:</span> ${text}` : text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function stopAllPlayback() {
+      activeSources.forEach(s => { try { s.stop(); } catch (_) {} });
+      activeSources = [];
+      if (playCtx) nextPlayTime = playCtx.currentTime;
+    }
+
+    function playPcm24k(base64Str) {
+      if (!playCtx) {
+        playCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+      }
+      if (playCtx.state === "suspended") playCtx.resume();
+      const raw = atob(base64Str);
+      const buf = new ArrayBuffer(raw.length);
+      const bytes = new Uint8Array(buf);
+      for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+      const pcm16 = new Int16Array(buf);
+      const audioBuf = playCtx.createBuffer(1, pcm16.length, 24000);
+      const ch = audioBuf.getChannelData(0);
+      for (let i = 0; i < pcm16.length; i++) ch[i] = pcm16[i] / 32768.0;
+
+      const src = playCtx.createBufferSource();
+      src.buffer = audioBuf;
+      src.connect(playCtx.destination);
+      const now = playCtx.currentTime;
+      if (nextPlayTime < now) nextPlayTime = now + 0.02;
+      src.start(nextPlayTime);
+      nextPlayTime += audioBuf.duration;
+      activeSources.push(src);
+      src.onended = () => {
+        activeSources = activeSources.filter(x => x !== src);
+      };
+    }
+
+    function downsampleTo16k(float32Array, inputSampleRate) {
+      if (inputSampleRate === 16000) return float32Array;
+      const ratio = inputSampleRate / 16000;
+      const newLen = Math.round(float32Array.length / ratio);
+      const result = new Float32Array(newLen);
+      for (let i = 0; i < newLen; i++) {
+        const idx = i * ratio;
+        const idx0 = Math.floor(idx);
+        const idx1 = Math.min(idx0 + 1, float32Array.length - 1);
+        const frac = idx - idx0;
+        result[i] = float32Array[idx0] * (1 - frac) + float32Array[idx1] * frac;
+      }
+      return result;
+    }
+
+    function floatTo16BitBase64(float32) {
+      const pcm16 = new Int16Array(float32.length);
+      for (let i = 0; i < float32.length; i++) {
+        const s = Math.max(-1, Math.min(1, float32[i]));
+        pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+      }
+      const bytes = new Uint8Array(pcm16.buffer);
+      let bin = "";
+      for (let i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    function renderState(data) {
+      document.getElementById("interruptPill").textContent = `Barge-Ins Handled: ${data.metrics.interruptions_handled}`;
+      document.getElementById("savedMins").textContent = `${data.metrics.reception_minutes_saved}m`;
+
+      // Urgent Escalations
+      const escBox = document.getElementById("escalationBox");
+      escBox.innerHTML = (data.escalations || []).map(e => `
+        <div class="alert-banner">
+          <div style="font-weight:700; color:#fecaca;">🚨 URGENT CLINICAL HANDOFF (${e.urgency}) — ${e.ticket_id}</div>
+          <div style="font-size:13px; margin-top:4px;"><b>Patient:</b> ${e.patient_name} | <b>Symptoms:</b> ${e.symptom_summary}</div>
+          <div style="font-size:12px; color:#fca5a5; margin-top:3px;">Routed to: ${e.routed_to} at ${e.time} (Zero medical advice enforced)</div>
+        </div>
+      `).join("");
+
+      // Pending Spoken Read-Back Hold
+      const holdBox = document.getElementById("holdBox");
+      if (data.pending_hold) {
+        const h = data.pending_hold;
+        holdBox.innerHTML = `
+          <div class="hold-banner">
+            <div style="font-weight:700; color:#fde68a;">⏳ PENDING SPOKEN READ-BACK CONFIRMATION (${h.hold_id})</div>
+            <div style="font-size:13px; margin-top:4px;"><b>${h.patient_name}</b> → ${h.doctor} @ <b>${h.date_time}</b></div>
+            <div style="font-size:12px; color:#fcd34d; margin-top:3px;">Prep: ${h.prep_note} — Waiting for explicit Yes/Haan/Sare</div>
+          </div>
+        `;
+      } else {
+        holdBox.innerHTML = "";
+      }
+
+      // Confirmed Bookings
+      const bBox = document.getElementById("bookingsBox");
+      if (data.bookings && data.bookings.length > 0) {
+        bBox.innerHTML = data.bookings.map(b => `
+          <div class="booking-item">
+            <div><b>✅ ${b.booking_id}</b> — ${b.patient_name}</div>
+            <div>${b.doctor} | <b>${b.date_time}</b></div>
+            <div style="font-size:12px; color:#a7f3d0; margin-top:2px;">Prep: ${b.prep_note} • ${b.reminder_scheduled}</div>
+          </div>
+        `).join("");
+      } else {
+        bBox.innerHTML = `<span style="color:var(--muted);">No appointments confirmed yet.</span>`;
+      }
+
+      // Slots
+      const sBox = document.getElementById("slotsBox");
+      sBox.innerHTML = Object.entries(data.slots || {}).map(([doc, times]) => `
+        <div class="slot-group">
+          <div class="slot-doc">${doc}</div>
+          <div class="slot-tags">
+            ${times.length ? times.map(t => `<span class="tag">${t}</span>`).join("") : `<span class="tag" style="color:#fca5a5;">Full</span>`}
+          </div>
+        </div>
+      `).join("");
+
+      // Tool Logs
+      const tLog = document.getElementById("toolLog");
+      if (data.tool_logs && data.tool_logs.length) {
+        tLog.innerHTML = data.tool_logs.map(l =>
+          `[${l.time}] <b>${l.tool}</b>(${JSON.stringify(l.args)}) → ${l.status}`
+        ).join("<br/>");
+      }
+    }
+
+    function toggleNoise() {
+      const btn = document.getElementById("noiseBtn");
+      noiseActive = !noiseActive;
+      btn.textContent = "Waiting-Room Noise: " + (noiseActive ? "ON" : "OFF");
+      btn.className = noiseActive ? "btn-noise active" : "btn-noise";
+      if (noiseActive) {
+        if (!noiseCtx) {
+          noiseCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const bufSize = noiseCtx.sampleRate * 3;
+          const buffer = noiseCtx.createBuffer(1, bufSize, noiseCtx.sampleRate);
+          const out = buffer.getChannelData(0);
+          // Pink-ish warm ambient waiting-room murmur
+          let b0 = 0, b1 = 0, b2 = 0;
+          for (let i = 0; i < bufSize; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.997 * b0 + white * 0.029;
+            b1 = 0.985 * b1 + white * 0.032;
+            b2 = 0.950 * b2 + white * 0.048;
+            out[i] = (b0 + b1 + b2) * 0.35;
+          }
+          const src = noiseCtx.createBufferSource();
+          src.buffer = buffer;
+          src.loop = true;
+          noiseGain = noiseCtx.createGain();
+          noiseGain.gain.value = 0.14;
+          src.connect(noiseGain);
+          noiseGain.connect(noiseCtx.destination);
+          src.start();
+        } else {
+          noiseCtx.resume();
+          noiseGain.gain.value = 0.14;
+        }
+      } else if (noiseGain) {
+        noiseGain.gain.value = 0.0;
+      }
+    }
+
+    async function startSession() {
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      ws = new WebSocket(`${proto}//${location.host}/ws/voice`);
+
+      ws.onopen = async () => {
+        document.getElementById("connPill").textContent = "Live Connected";
+        document.getElementById("startBtn").disabled = true;
+        document.getElementById("stopBtn").disabled = false;
+
+        try {
+          micStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+              channelCount: 1
+            }
+          });
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          sourceNode = audioCtx.createMediaStreamSource(micStream);
+          processorNode = audioCtx.createScriptProcessor(4096, 1, 1);
+
+          processorNode.onaudioprocess = (ev) => {
+            if (!ws || ws.readyState !== 1) return;
+            const input = ev.inputBuffer.getChannelData(0);
+            const resampled = downsampleTo16k(input, audioCtx.sampleRate);
+            ws.send(JSON.stringify({ type: "audio", data: floatTo16BitBase64(resampled) }));
+          };
+
+          sourceNode.connect(processorNode);
+          processorNode.connect(audioCtx.destination);
+          addLog("sys", "", "Microphone active (AEC + Noise Suppression ON). Start speaking...");
+        } catch (micErr) {
+          addLog("sys", "", "Mic unavailable (" + micErr.message + "). You can still test using Quick Test Prompts or text box.");
+        }
+      };
+
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === "status") {
+          setStatus(msg.text, false);
+        } else if (msg.type === "error") {
+          setStatus(msg.text, true);
+          addLog("sys", "", msg.text);
+        } else if (msg.type === "audio") {
+          if (msg.latency_ms !== null && msg.latency_ms !== undefined) {
+            document.getElementById("latencyPill").textContent = `Response Latency: ${msg.latency_ms} ms`;
+          }
+          playPcm24k(msg.data);
+        } else if (msg.type === "interrupted") {
+          stopAllPlayback();
+          addLog("sys", "", "⚡ Mid-sentence interruption detected (Barge-In) — audio cleared.");
+        } else if (msg.type === "transcript_user") {
+          addLog("user", "Caller", msg.text);
+        } else if (msg.type === "transcript_agent") {
+          addLog("agent", "SwasthyaVoice", msg.text);
+        } else if (msg.type === "state") {
+          renderState(msg.data);
+        }
+      };
+
+      ws.onclose = () => {
+        document.getElementById("connPill").textContent = "Disconnected";
+        document.getElementById("startBtn").disabled = false;
+        document.getElementById("stopBtn").disabled = true;
+      };
+    }
+
+    function stopSession() {
+      stopAllPlayback();
+      if (processorNode) { processorNode.disconnect(); processorNode = null; }
+      if (sourceNode) { sourceNode.disconnect(); sourceNode = null; }
+      if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+      if (audioCtx) { audioCtx.close(); audioCtx = null; }
+      if (ws) { ws.close(); ws = null; }
+      setStatus("Call ended.");
+    }
+
+    function sendText() {
+      const inp = document.getElementById("textInput");
+      const val = inp.value.trim();
+      if (!val) return;
+      if (!ws || ws.readyState !== 1) {
+        setStatus("Click 'Start Live Voice' first to open a session.", true);
+        return;
+      }
+      stopAllPlayback();
+      ws.send(JSON.stringify({ type: "text", text: val }));
+      addLog("user", "Caller (Text)", val);
+      inp.value = "";
+    }
+
+    function sendQuick(text) {
+      document.getElementById("textInput").value = text;
+      sendText();
+    }
+
+    function resetDemo() {
+      if (ws && ws.readyState === 1) {
+        ws.send(JSON.stringify({ type: "reset" }));
+        addLog("sys", "", "Clinic demo state reset.");
+      }
+    }
+  </script>
+</body>
+</html>
